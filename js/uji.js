@@ -26,7 +26,7 @@ function esc(value) {
 // (panduan & skrip lengkap ada di scripts/google-apps-script.gs).
 // Verifikasi PIN peneliti dilakukan sepenuhnya di sisi server Apps Script.
 const GOOGLE_SHEETS_WEBHOOK_URL =
-  "https://script.google.com/macros/s/AKfycbxvPcqaVJDvfloe4F4lId9S9FivAxWVHesa5ngLH-J096v7h3tcwwXNiBgsxE1hjcpK/exec";
+  "https://script.google.com/macros/s/AKfycbwxebzH5xBqV-a0k-xBKenapxNEgHLoAT0xCIAzUuHqUvhgOuNyhpiLVEdJ5D0JjDgU/exec";
 
 const STORAGE_KEY = "airwatch_uji_sessions_v1";
 const RESUME_KEY = "airwatch_uji_resume_v1";
