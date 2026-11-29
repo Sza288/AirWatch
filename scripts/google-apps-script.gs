@@ -38,7 +38,6 @@ function getSpreadsheet_() {
 
 var COLUMNS = [
   "timestamp",
-  "respondent_id",
   "persona",
   "nama",
   "nim",
@@ -46,68 +45,34 @@ var COLUMNS = [
   "t1_correct",
   "t1_gave_up",
   "t1_time_sec",
-  "t1_clicks",
-  "t1_errors",
-  "t1_filter_ok",
   "t1_filter_history",
-  "t1_tooltip_used",
   "t2_answer",
   "t2_correct",
   "t2_gave_up",
   "t2_time_sec",
-  "t2_clicks",
-  "t2_errors",
-  "t2_filter_ok",
-  "t2_filter_history",
-  "t2_tooltip_used",
   "t3_answer",
   "t3_correct",
   "t3_gave_up",
   "t3_time_sec",
-  "t3_clicks",
-  "t3_errors",
-  "t3_filter_ok",
   "t3_filter_history",
-  "t3_tooltip_used",
   "t4_answer",
   "t4_correct",
   "t4_gave_up",
   "t4_time_sec",
-  "t4_clicks",
-  "t4_errors",
-  "t4_filter_ok",
-  "t4_filter_history",
-  "t4_tooltip_used",
   "t5_answer",
   "t5_correct",
   "t5_gave_up",
   "t5_time_sec",
-  "t5_clicks",
-  "t5_errors",
-  "t5_filter_ok",
-  "t5_filter_history",
-  "t5_tooltip_used",
   "t6_answer",
   "t6_correct",
   "t6_gave_up",
   "t6_time_sec",
-  "t6_clicks",
-  "t6_errors",
-  "t6_filter_ok",
-  "t6_filter_history",
-  "t6_tooltip_used",
   "t7_answer",
   "t7_correct",
   "t7_gave_up",
   "t7_time_sec",
-  "t7_clicks",
-  "t7_errors",
-  "t7_filter_ok",
-  "t7_filter_history",
-  "t7_tooltip_used",
   "completion_rate_pct",
   "avg_time_sec",
-  "total_errors",
   "total_tooltip_uses",
   "sus_q1",
   "sus_q2",
@@ -122,8 +87,6 @@ var COLUMNS = [
   "sus_score",
   "sus_grade",
   "feedback",
-  "device_type",
-  "viewport",
   "pernyataan_sukarela",
 ];
 
@@ -224,19 +187,28 @@ function readAllRows_() {
   return rows;
 }
 
-function hasRespondentId_(sheet, respondentId) {
-  if (!respondentId || sheet.getLastRow() < 2) return false;
+function hasDuplicate_(sheet, payload) {
+  if (!payload || sheet.getLastRow() < 2) return false;
+  var nim = String(payload.nim || "").trim();
+  var timestamp = String(payload.timestamp || "").trim();
+  if (!nim || !timestamp) return false;
   var headers = sheet
     .getRange(1, 1, 1, sheet.getLastColumn())
     .getValues()[0]
     .map(function (h) {
       return String(h).trim();
     });
-  var idCol = headers.indexOf("respondent_id") + 1;
-  if (idCol <= 0) return false;
-  var ids = sheet.getRange(2, idCol, sheet.getLastRow() - 1, 1).getValues();
-  for (var i = 0; i < ids.length; i++) {
-    if (String(ids[i][0]).trim() === String(respondentId).trim()) {
+  var nimCol = headers.indexOf("nim") + 1;
+  var timeCol = headers.indexOf("timestamp") + 1;
+  if (nimCol <= 0 || timeCol <= 0) return false;
+  var values = sheet
+    .getRange(2, 1, sheet.getLastRow() - 1, Math.max(nimCol, timeCol))
+    .getValues();
+  for (var i = 0; i < values.length; i++) {
+    if (
+      String(values[i][nimCol - 1]).trim() === nim &&
+      String(values[i][timeCol - 1]).trim() === timestamp
+    ) {
       return true;
     }
   }
@@ -262,7 +234,7 @@ function doGet(e) {
       return jsonOut_({
         ok: true,
         service: "AirWatch Usability Collector",
-        version: 5,
+        version: 6,
         count: rows.length,
         rows: rows,
       });
@@ -272,8 +244,8 @@ function doGet(e) {
   }
   return jsonOut_({
     ok: true,
-        service: "AirWatch Usability Collector",
-    version: 5,
+    service: "AirWatch Usability Collector",
+    version: 6,
   });
 }
 
@@ -283,11 +255,12 @@ function doPost(e) {
   try {
     var payload = JSON.parse(e.postData.contents);
     var sheet = getOrCreateSheet_();
-    if (payload.respondent_id && hasRespondentId_(sheet, payload.respondent_id)) {
+    if (hasDuplicate_(sheet, payload)) {
       return jsonOut_({
         ok: true,
         duplicate: true,
-        respondent_id: payload.respondent_id,
+        nim: payload.nim || "",
+        timestamp: payload.timestamp || "",
       });
     }
     var row = COLUMNS.map(function (col) {
@@ -295,10 +268,7 @@ function doPost(e) {
       return val === undefined || val === null ? "" : val;
     });
     sheet.appendRow(row);
-    return jsonOut_({
-      ok: true,
-      respondent_id: payload.respondent_id || "",
-    });
+    return jsonOut_({ ok: true });
   } catch (err) {
     return jsonOut_({ ok: false, error: String(err) });
   } finally {

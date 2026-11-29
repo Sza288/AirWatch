@@ -15,6 +15,51 @@ import {
   summarizeSessions,
 } from "../js/uji-core.js";
 
+const EXPECTED_SHEET_COLUMNS = [
+  "timestamp",
+  "persona",
+  "nama",
+  "nim",
+  "t1_answer",
+  "t1_correct",
+  "t1_gave_up",
+  "t1_time_sec",
+  "t1_filter_history",
+  "t2_answer",
+  "t2_correct",
+  "t2_gave_up",
+  "t2_time_sec",
+  "t3_answer",
+  "t3_correct",
+  "t3_gave_up",
+  "t3_time_sec",
+  "t3_filter_history",
+  "t4_answer",
+  "t4_correct",
+  "t4_gave_up",
+  "t4_time_sec",
+  "t5_answer",
+  "t5_correct",
+  "t5_gave_up",
+  "t5_time_sec",
+  "t6_answer",
+  "t6_correct",
+  "t6_gave_up",
+  "t6_time_sec",
+  "t7_answer",
+  "t7_correct",
+  "t7_gave_up",
+  "t7_time_sec",
+  "completion_rate_pct",
+  "avg_time_sec",
+  "total_tooltip_uses",
+  ...Array.from({ length: 10 }, (_, index) => `sus_q${index + 1}`),
+  "sus_score",
+  "sus_grade",
+  "feedback",
+  "pernyataan_sukarela",
+];
+
 let passed = 0;
 const failures = [];
 
@@ -216,7 +261,8 @@ const gasColumns = [
     .match(/var COLUMNS = \[([\s\S]*?)\];/)[1]
     .matchAll(/"([a-z0-9_]+)"/g),
 ].map((match) => match[1]);
-check("skema Apps Script sama dengan CSV (7 task)", gasColumns, CSV_COLUMNS);
+check("skema CSV sesuai format Sheets", CSV_COLUMNS, EXPECTED_SHEET_COLUMNS);
+check("skema Apps Script sesuai format Sheets", gasColumns, EXPECTED_SHEET_COLUMNS);
 
 // Merge & summary checks
 const secondRecord = buildSessionRecord({
@@ -242,6 +288,17 @@ const { merged, unsyncedLocal } = mergeSessions([sampleRecord], [sampleRecord, s
 check("mergeSessions dedup respondent_id", merged.length, 2);
 check("mergeSessions urut terbaru dulu", merged[0].respondent_id, "AW-TEST-02");
 check("mergeSessions mendeteksi 1 data lokal belum sinkron", unsyncedLocal.length, 1);
+
+const cloudWithoutId = {
+  timestamp: "2026-11-26T10:00:00.000Z",
+  nim: "24060124130009",
+  persona: "Publik",
+  t1_correct: 1,
+};
+const localWithoutId = { ...cloudWithoutId, respondent_id: "AW-X" };
+const dedupWithoutId = mergeSessions([cloudWithoutId], [localWithoutId]);
+check("dedup tanpa respondent_id memakai nim+timestamp", dedupWithoutId.unsyncedLocal.length, 0);
+check("dedup tanpa respondent_id tetap 1 baris", dedupWithoutId.merged.length, 1);
 
 const summary = summarizeSessions(merged);
 check("summary count = 2", summary.count, 2);

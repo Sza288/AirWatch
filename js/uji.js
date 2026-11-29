@@ -1346,7 +1346,7 @@ export function render(root) {
                   <table>
                     <thead>
                       <tr>
-                        <th scope="col">ID Responden</th>
+                        <th scope="col">Waktu</th>
                         <th scope="col">Nama</th>
                         <th scope="col">NIM</th>
                         <th scope="col">Persona</th>
@@ -1380,7 +1380,7 @@ export function render(root) {
                           };
                           return `
                             <tr>
-                              <td class="nowrap"><code>${esc(item.respondent_id || "-")}</code></td>
+                              <td class="nowrap"><code>${esc(item.timestamp || "-")}</code></td>
                               <td>${esc(item.nama || "-")}</td>
                               <td class="nowrap">${esc(item.nim || "-")}</td>
                               <td>${esc(item.persona || "-")}</td>

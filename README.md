@@ -91,18 +91,28 @@ Persona dipilih di awal pengujian: **Publik** hanya mengerjakan Task 1, 4, dan 7
 | 6 | Perubahan info lewat filter | DKI1 333 valid/31 di atas 100/9,3%; DKI5 332/47/14,2% | Periode 2025, DKI1 vs DKI5 |
 | 7 | Kombinasi filter bulanan & stasiun | Lubang Buaya 93,0 | Mei 2025, semua stasiun lalu DKI4 |
 
-Metrik interaksi yang dicatat per task: jawaban, benar/salah, menyerah, waktu, klik, error, status filter, riwayat filter, dan jumlah penggunaan tooltip.
+Metrik interaksi lengkap (klik, error, status filter, tooltip per task, tipe perangkat, viewport) tetap dicatat di cache lokal browser, tetapi tidak ikut diekspor ke format ringkas di bawah.
 
 ## Skema CSV hasil uji
 
-Satu baris per responden. Kolom per task:
+Satu baris per responden dengan urutan kolom persis:
 
-`t{n}_answer, t{n}_correct, t{n}_gave_up, t{n}_time_sec, t{n}_clicks, t{n}_errors, t{n}_filter_ok, t{n}_filter_history, t{n}_tooltip_used`
+```text
+timestamp persona nama nim
+t1_answer t1_correct t1_gave_up t1_time_sec t1_filter_history
+t2_answer t2_correct t2_gave_up t2_time_sec
+t3_answer t3_correct t3_gave_up t3_time_sec t3_filter_history
+t4_answer t4_correct t4_gave_up t4_time_sec
+t5_answer t5_correct t5_gave_up t5_time_sec
+t6_answer t6_correct t6_gave_up t6_time_sec
+t7_answer t7_correct t7_gave_up t7_time_sec
+completion_rate_pct avg_time_sec total_tooltip_uses
+sus_q1 sus_q2 sus_q3 sus_q4 sus_q5 sus_q6 sus_q7 sus_q8 sus_q9 sus_q10
+sus_score sus_grade feedback pernyataan_sukarela
+```
 
-Kolom global mencakup `timestamp`, `respondent_id`, `nama`, `nim`, `completion_rate_pct`, `avg_time_sec`, `total_errors`, `total_tooltip_uses`, 10 jawaban SUS, `sus_score`, `sus_grade`, `feedback`, `device_type`, `viewport`, dan `pernyataan_sukarela`.
+Dedup pengiriman memakai kombinasi `nim` + `timestamp` karena `respondent_id` tidak ada di format ini.
 
 ## Integrasi Google Sheets
 
-`scripts/google-apps-script.gs` (versi 5) menerima hasil pengujian ke sheet `Hasil_Uji_Kinerja` dengan kolom lengkap untuk 7 task (`t1`–`t7`). Sebelum dipakai, deploy ulang skrip di Google Apps Script dan atur `ADMIN_PIN` di Script Properties. URL webhook dipasang di `js/uji.js` (konstanta `GOOGLE_SHEETS_WEBHOOK_URL`).
-
-Saat skrip lama (4 task) diperbarui, header dan urutan kolom sheet yang sudah ada otomatis dimigrasikan saat ada pengiriman pertama; baris lama tetap terbaca. Baris yang dibuat skrip lama tidak memiliki data `t5`–`t7`: hapus baris tersebut di Sheets, lalu buka panel peneliti dan klik **Kirim Data Lokal ke Google Sheets** dari browser yang menyimpan cache uji, atau ulangi pengujian.
+`scripts/google-apps-script.gs` menerima hasil pengujian ke sheet `Hasil_Uji_Kinerja` dengan urutan kolom sama seperti skema CSV di atas. Sebelum dipakai, deploy ulang skrip di Google Apps Script dan atur `ADMIN_PIN` di Script Properties. URL webhook dipasang di `js/uji.js` (konstanta `GOOGLE_SHEETS_WEBHOOK_URL`).

@@ -428,25 +428,31 @@ export function tasksForPersona(persona) {
   return TASKS.filter((task) => selected.taskIds.includes(task.id));
 }
 
+const SHEET_TASK_FIELDS = {
+  t1: ["answer", "correct", "gave_up", "time_sec", "filter_history"],
+  t2: ["answer", "correct", "gave_up", "time_sec"],
+  t3: ["answer", "correct", "gave_up", "time_sec", "filter_history"],
+  t4: ["answer", "correct", "gave_up", "time_sec"],
+  t5: ["answer", "correct", "gave_up", "time_sec"],
+  t6: ["answer", "correct", "gave_up", "time_sec"],
+  t7: ["answer", "correct", "gave_up", "time_sec"],
+};
+
 export const CSV_COLUMNS = [
   "timestamp",
-  "respondent_id",
   "persona",
   "nama",
   "nim",
   ...TASKS.flatMap((task) =>
-    TASK_FIELD_SUFFIXES.map((suffix) => `${task.id}_${suffix}`)
+    SHEET_TASK_FIELDS[task.id].map((suffix) => `${task.id}_${suffix}`)
   ),
   "completion_rate_pct",
   "avg_time_sec",
-  "total_errors",
   "total_tooltip_uses",
   ...SUS_ITEMS.map((_, index) => `sus_q${index + 1}`),
   "sus_score",
   "sus_grade",
   "feedback",
-  "device_type",
-  "viewport",
   "pernyataan_sukarela",
 ];
 
@@ -582,24 +588,30 @@ export function recordsToCsv(records) {
   return `\uFEFF${[header, ...lines].join("\r\n")}\r\n`;
 }
 
+function sessionKey(row) {
+  if (!row || typeof row !== "object") return "";
+  const nim = String(row.nim ?? "").trim();
+  const timestamp = String(row.timestamp ?? "").trim();
+  if (nim && timestamp) return `${nim}|${timestamp}`;
+  return String(row.respondent_id ?? "").trim();
+}
+
 export function mergeSessions(cloudRows = [], localRows = []) {
   const byId = new Map();
-  const cloudIds = new Set();
+  const cloudKeys = new Set();
 
   for (const row of cloudRows) {
     if (!row || typeof row !== "object") continue;
-    const id = String(row.respondent_id ?? "").trim();
-    const key = id || `cloud-${byId.size}`;
-    if (id) cloudIds.add(id);
+    const key = sessionKey(row) || `cloud-${byId.size}`;
+    if (sessionKey(row)) cloudKeys.add(key);
     byId.set(key, { ...row, _source: "sheets" });
   }
 
   const unsyncedLocal = [];
   for (const row of localRows) {
     if (!row || typeof row !== "object") continue;
-    const id = String(row.respondent_id ?? "").trim();
-    if (id && cloudIds.has(id)) continue;
-    const key = id || `local-${byId.size}`;
+    const key = sessionKey(row) || `local-${byId.size}`;
+    if (sessionKey(row) && cloudKeys.has(key)) continue;
     if (!byId.has(key)) {
       byId.set(key, { ...row, _source: "lokal" });
       unsyncedLocal.push(row);
