@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   TASKS,
   SUS_ITEMS,
   CSV_COLUMNS,
+  tasksForPersona,
   computeSusScore,
   susGrade,
   isFilterError,
@@ -31,6 +33,12 @@ function check(name, actual, expected) {
 
 check("jumlah task = 7", TASKS.length, 7);
 check("jumlah pernyataan SUS = 10", SUS_ITEMS.length, 10);
+check(
+  "persona Publik = task 1, 4, 7",
+  tasksForPersona("Publik").map((task) => task.id),
+  ["t1", "t4", "t7"]
+);
+check("persona Internal = 7 task", tasksForPersona("Internal").length, 7);
 
 // SUS scoring checks
 check("SUS sempurna = 100", computeSusScore([5, 1, 5, 1, 5, 1, 5, 1, 5, 1]), 100);
@@ -166,11 +174,49 @@ check("t2_tooltip_used = 2", sampleRecord.t2_tooltip_used, 2);
 check("sus_score sampel = 85", sampleRecord.sus_score, 85);
 check("sus_grade sampel = A", sampleRecord.sus_grade, "A");
 
+const publicRecord = buildSessionRecord({
+  timestamp: "2026-11-25T12:00:00.000Z",
+  respondentId: "AW-PUBLIC-01",
+  persona: "Publik",
+  respondent: { nama: "Andi", nim: "24060124130003", consent: true },
+  taskLogs: {
+    t1: { answerText: "Agustus", correct: true, timeSec: 4 },
+    t4: { answerText: "344", correct: true, timeSec: 5 },
+    t7: { answerText: "Kebon Jeruk", correct: true, timeSec: 6 },
+  },
+  susAnswers: [4, 2, 4, 2, 4, 2, 4, 2, 4, 2],
+  feedback: "",
+  deviceType: "mobile",
+  viewport: "390x844",
+});
+check("persona Publik tersimpan", publicRecord.persona, "Publik");
+check("completion Publik dari 3 task", publicRecord.completion_rate_pct, 100);
+check("avg time Publik dari 3 task", publicRecord.avg_time_sec, 5);
+check("task yang tidak dikerjakan dikosongkan", publicRecord.t2_correct, "");
+check("task Publik tetap tercatat", publicRecord.t7_correct, 1);
+
+const mixedSummary = summarizeSessions([sampleRecord, publicRecord]);
+check("rekap persona", mixedSummary.personaCounts, { Publik: 1, Internal: 1 });
+check("Task 1 diikuti 2 responden", mixedSummary.perTask[0].assignedCount, 2);
+check("Task 2 hanya diikuti Internal", mixedSummary.perTask[1].assignedCount, 1);
+check("Task 2 completion dari Internal", mixedSummary.perTask[1].completionPct, 100);
+
 const csv = recordsToCsv([sampleRecord]);
 const csvLines = csv.replace(/^\uFEFF/, "").trim().split("\r\n");
 check("CSV memiliki header + 1 baris data", csvLines.length, 2);
 check("CSV header cocok dengan CSV_COLUMNS", csvLines[0], CSV_COLUMNS.join(","));
 check("CSV escape koma & kutip ganda aman", csvLines[1].includes('"Budi, S.Kom"') && csvLines[1].includes('"Tooltip ""Perbesar"" tidak ada, tetapi tooltip grafik cukup membantu"'), true);
+
+const gasSource = readFileSync(
+  new URL("../scripts/google-apps-script.gs", import.meta.url),
+  "utf8"
+);
+const gasColumns = [
+  ...gasSource
+    .match(/var COLUMNS = \[([\s\S]*?)\];/)[1]
+    .matchAll(/"([a-z0-9_]+)"/g),
+].map((match) => match[1]);
+check("skema Apps Script sama dengan CSV (7 task)", gasColumns, CSV_COLUMNS);
 
 // Merge & summary checks
 const secondRecord = buildSessionRecord({

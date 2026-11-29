@@ -2,6 +2,9 @@ import {
   CONSENT_TEXT,
   TASKS,
   SUS_ITEMS,
+  PERSONAS,
+  PERSONA_OPTIONS,
+  tasksForPersona,
   isFilterError,
   detectDeviceType,
   buildSessionRecord,
@@ -266,9 +269,19 @@ export function render(root) {
         }
       : { nama: "", nim: "", consent: false };
   let respondentId = resume?.respondentId || generateRespondentId();
+  let persona =
+    resume?.persona && PERSONA_OPTIONS.includes(resume.persona)
+      ? resume.persona
+      : ["tasks", "sus"].includes(stage)
+        ? "Internal"
+        : "";
+  let activeTasks = tasksForPersona(persona);
 
   let taskIndex = Number.isInteger(resume?.taskIndex)
-    ? Math.min(Math.max(resume.taskIndex, 0), TASKS.length - 1)
+    ? Math.min(
+        Math.max(resume.taskIndex, 0),
+        Math.max(activeTasks.length - 1, 0)
+      )
     : 0;
   let taskPhase = "ready"; // ready | active
   let dockCollapsed = false;
@@ -301,6 +314,7 @@ export function render(root) {
     if (stage === "admin") return;
     saveResume({
       stage,
+      persona,
       taskIndex,
       respondent,
       respondentId,
@@ -359,6 +373,8 @@ export function render(root) {
     stage = "intro";
     respondent = { nama: "", nim: "", consent: false };
     respondentId = generateRespondentId();
+    persona = "";
+    activeTasks = tasksForPersona(persona);
     taskIndex = 0;
     taskPhase = "ready";
     dockCollapsed = false;
@@ -375,7 +391,7 @@ export function render(root) {
   }
 
   function startTaskSession() {
-    const task = TASKS[taskIndex];
+    const task = activeTasks[taskIndex];
     if (dashboardController) {
       if (
         task.ensureStartPeriod !== undefined &&
@@ -417,7 +433,7 @@ export function render(root) {
   }
 
   function finishCurrentTask({ gaveUp = false }) {
-    const task = TASKS[taskIndex];
+    const task = activeTasks[taskIndex];
     const elapsedSec = Math.max(0, (performance.now() - taskStartMs) / 1000);
     stopTaskTimer();
     const currentPeriod = dashboardController
@@ -471,13 +487,13 @@ export function render(root) {
     activeTracker = null;
     confirmGiveUp = false;
 
-    if (taskIndex + 1 < TASKS.length) {
+    if (taskIndex + 1 < activeTasks.length) {
       taskIndex += 1;
       taskPhase = "ready";
       dockCollapsed = false;
       draftAnswer = null;
 
-      const nextTask = TASKS[taskIndex];
+      const nextTask = activeTasks[taskIndex];
       if (dashboardController) {
         if (
           nextTask.ensureStartPeriod !== undefined &&
@@ -527,8 +543,8 @@ export function render(root) {
       document.body.classList.add("has-uji-dock");
     }
 
-    const task = TASKS[taskIndex];
-    const progressDots = TASKS.map(
+    const task = activeTasks[taskIndex];
+    const progressDots = activeTasks.map(
       (item, idx) => `
         <span
           class="uji-step-dot ${
@@ -550,7 +566,7 @@ export function render(root) {
         <div class="uji-dock-inner wrap">
           <div class="uji-dock-top">
             <div class="uji-dock-meta">
-              <span class="uji-badge">Task ${task.number} dari ${TASKS.length}</span>
+              <span class="uji-badge">Task ${task.number} dari ${activeTasks.length}</span>
               <span class="uji-task-name">${esc(task.shortTitle)}</span>
               <div class="uji-step-dots" aria-hidden="true">${progressDots}</div>
             </div>
@@ -580,7 +596,7 @@ export function render(root) {
       <div class="uji-dock-inner wrap">
         <div class="uji-dock-top">
           <div class="uji-dock-meta">
-            <span class="uji-badge">Task ${task.number} dari ${TASKS.length}</span>
+            <span class="uji-badge">Task ${task.number} dari ${activeTasks.length}</span>
             <span class="uji-task-name">${esc(task.shortTitle)}</span>
             <div class="uji-step-dots" aria-hidden="true">${progressDots}</div>
           </div>
@@ -609,8 +625,8 @@ export function render(root) {
                   ${readyToSubmit ? "" : "disabled"}
                 >
                   ${
-                    taskIndex + 1 < TASKS.length
-                      ? `Kirim & Lanjut ke Task ${task.number + 1} →`
+                    taskIndex + 1 < activeTasks.length
+                      ? `Kirim & Lanjut ke Task ${activeTasks[taskIndex + 1].number} →`
                       : "Kirim & Lanjut ke Kuesioner SUS →"
                   }
                 </button>
@@ -698,8 +714,9 @@ export function render(root) {
           <p class="uji-lead">
             Terima kasih atas kesediaan Anda untuk mencoba dan mengevaluasi dashboard
             <strong>AirWatch Jakarta — Pemantauan ISPU DKI Jakarta</strong>.
-            Rangkaian evaluasi ini terdiri atas <strong>7 pengujian keberhasilan task</strong>
-            yang dilanjutkan dengan <strong>pengisian 10 butir kuesioner</strong> dengan durasi sekitar 4–5 menit.
+            Jumlah task menyesuaikan peran Anda: <strong>Publik mengerjakan 3 task (1, 4, 7)</strong>,
+            sedangkan <strong>Internal mengerjakan seluruh 7 task</strong>. Setelah task selesai,
+            Anda melanjutkan dengan <strong>10 butir kuesioner</strong> dengan durasi sekitar 4–5 menit.
           </p>
 
           <div class="uji-callout">
@@ -719,6 +736,18 @@ export function render(root) {
 
           <form class="uji-form" id="uji-intro-form" novalidate>
             <div class="uji-form-grid">
+              <label class="uji-field" for="uji-persona">
+                <span>Peran Responden <em>*</em></span>
+                <select id="uji-persona" name="persona" class="uji-select" required>
+                  <option value="">Pilih persona…</option>
+                  ${PERSONA_OPTIONS.map(
+                    (key) =>
+                      `<option value="${esc(key)}" ${
+                        persona === key ? "selected" : ""
+                      }>${esc(key)} — ${esc(PERSONAS[key].hint)}</option>`
+                  ).join("")}
+                </select>
+              </label>
               <label class="uji-field" for="uji-nama">
                 <span>Nama <em>*</em></span>
                 <input id="uji-nama" name="nama" type="text" required placeholder="Contoh: Gojo Satoru" value="${esc(respondent.nama)}" />
@@ -767,9 +796,17 @@ export function render(root) {
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
+      const selectedPersona = form.elements.persona.value;
       const nama = form.elements.nama.value.trim();
       const nim = form.elements.nim.value.trim();
       const consent = Boolean(consentInput.checked);
+      if (!PERSONAS[selectedPersona]) {
+        errEl.textContent =
+          "Mohon pilih peran responden (Publik atau Internal) terlebih dahulu.";
+        errEl.hidden = false;
+        form.elements.persona.focus();
+        return;
+      }
       if (!nama || !nim) {
         errEl.textContent = "Mohon isi Nama dan NIM terlebih dahulu.";
         errEl.hidden = false;
@@ -784,6 +821,8 @@ export function render(root) {
         return;
       }
       consentBox?.classList.remove("is-missing");
+      persona = selectedPersona;
+      activeTasks = tasksForPersona(persona);
       respondent = { nama, nim, consent: true };
       stage = "tasks";
       taskIndex = 0;
@@ -797,7 +836,7 @@ export function render(root) {
     destroyDashboard();
     root.innerHTML = `
       <div class="uji-lock-banner" id="uji-lock-banner">
-        <strong>Panel dashboard siap di bawah.</strong> Baca instruksi <em>Task ${TASKS[taskIndex].number}</em> pada panel bawah, lalu tekan <strong>Mulai Task ${TASKS[taskIndex].number}</strong> untuk mulai berinteraksi.
+        <strong>Panel dashboard siap di bawah.</strong> Baca instruksi <em>Task ${activeTasks[taskIndex].number}</em> pada panel bawah, lalu tekan <strong>Mulai Task ${activeTasks[taskIndex].number}</strong> untuk mulai berinteraksi.
       </div>
       <div id="uji-dashboard-wrap" class="uji-dashboard-wrap is-locked" aria-hidden="true"></div>
     `;
@@ -807,7 +846,7 @@ export function render(root) {
     dashboardController = window.renderAirwatch(dashWrap, {
       onFilterChange({ period, station }) {
         if (taskPhase !== "active" || !activeTracker) return;
-        const task = TASKS[taskIndex];
+        const task = activeTasks[taskIndex];
         activeTracker.filterHistory.push(`${period}|${station}`);
         if (period === task.requiredPeriod && station === task.requiredStation) {
           activeTracker.usedRequiredFilter = true;
@@ -840,7 +879,7 @@ export function render(root) {
           <span class="uji-kicker">Tahap Akhir · System Usability Scale (SUS)</span>
           <h1 class="uji-title">Kuesioner Pengalaman Penggunaan</h1>
           <p class="uji-lead">
-            Seluruh 7 tugas telah selesai. Mohon berikan penilaian singkat Anda terhadap dashboard AirWatch Jakarta
+            Seluruh ${activeTasks.length} tugas telah selesai. Mohon berikan penilaian singkat Anda terhadap dashboard AirWatch Jakarta
             dari skala <strong>1 (Sangat Tidak Setuju)</strong> hingga <strong>5 (Sangat Setuju)</strong>.
           </p>
 
@@ -974,6 +1013,7 @@ export function render(root) {
       finalRecord = buildSessionRecord({
         timestamp: new Date().toISOString(),
         respondentId,
+        persona,
         respondent,
         taskLogs,
         susAnswers,
@@ -1166,7 +1206,7 @@ export function render(root) {
 
     const deviceText = `${summary.deviceCounts.desktop} laptop · ${summary.deviceCounts.mobile} HP${
       summary.deviceCounts.tablet ? ` · ${summary.deviceCounts.tablet} tablet` : ""
-    }`;
+    } · ${summary.personaCounts.Publik} publik · ${summary.personaCounts.Internal} internal`;
 
     root.innerHTML = `
       <section class="uji-shell uji-admin-shell">
@@ -1272,6 +1312,7 @@ export function render(root) {
                       <tr>
                         <th scope="col">Task</th>
                         <th scope="col">Komponen</th>
+                        <th scope="col" class="num">Responden</th>
                         <th scope="col" class="num">Completion</th>
                         <th scope="col" class="num">Rata-rata Waktu</th>
                         <th scope="col" class="num">Total Error</th>
@@ -1286,6 +1327,7 @@ export function render(root) {
                             <tr>
                               <td><strong>Task ${item.number}</strong> · ${esc(item.shortTitle)}</td>
                               <td>${esc(item.component)}</td>
+                              <td class="num">${item.assignedCount}</td>
                               <td class="num">${item.completionPct}%</td>
                               <td class="num">${item.avgTimeSec} dtk</td>
                               <td class="num">${item.totalErrors}</td>
@@ -1307,6 +1349,7 @@ export function render(root) {
                         <th scope="col">ID Responden</th>
                         <th scope="col">Nama</th>
                         <th scope="col">NIM</th>
+                        <th scope="col">Persona</th>
                         <th scope="col">Perangkat</th>
                         ${TASKS.map(
                           (task) =>
@@ -1325,7 +1368,11 @@ export function render(root) {
                       ${merged
                         .map((item) => {
                           const taskCell = (tid) => {
-                            const ok = Number(item[`${tid}_correct`]) === 1;
+                            const raw = item[`${tid}_correct`];
+                            if (raw === "" || raw === undefined || raw === null) {
+                              return `<td class="num nowrap">–</td>`;
+                            }
+                            const ok = Number(raw) === 1;
                             const gaveUp = Number(item[`${tid}_gave_up`]) === 1;
                             const sec = item[`${tid}_time_sec`] ?? "-";
                             const mark = ok ? "✓" : gaveUp ? "✕ (menyerah)" : "✕";
@@ -1336,6 +1383,7 @@ export function render(root) {
                               <td class="nowrap"><code>${esc(item.respondent_id || "-")}</code></td>
                               <td>${esc(item.nama || "-")}</td>
                               <td class="nowrap">${esc(item.nim || "-")}</td>
+                              <td>${esc(item.persona || "-")}</td>
                               <td>${esc(item.device_type || "-")}</td>
                               ${TASKS.map((task) => taskCell(task.id)).join("")}
                               <td class="num">${esc(item.completion_rate_pct ?? 0)}%</td>

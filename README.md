@@ -42,7 +42,7 @@ MetroScope-main/
 ├── js/
 │   ├── airwatch.js            # modul dashboard AirWatch (window.renderAirwatch + data inline)
 │   ├── uji-core.js            # task, SUS, skema CSV, agregasi hasil
-│   └── uji.js                 # alur pengujian (intro → 7 task → SUS → selesai → admin)
+│   └── uji.js                 # alur pengujian (intro+persona → task → SUS → selesai → admin)
 ├── scripts/
 │   └── google-apps-script.gs  # kolektor/pembaca hasil ke Google Sheets
 ├── tests/
@@ -79,6 +79,8 @@ Dataset: `Satu Data Jakarta — Dataset ISPU DKI Jakarta 2024–2025 (hasil clea
 
 ## 7 task usability
 
+Persona dipilih di awal pengujian: **Publik** hanya mengerjakan Task 1, 4, dan 7; **Internal** mengerjakan ketujuh task. Nomor task tetap sesuai tabel ini agar kolom `t1`–`t7` di Sheets konsisten; task yang tidak dikerjakan dikosongkan (`""`) dan tidak ikut dihitung dalam rekap per-task.
+
 | # | Task | Jawaban acuan | Filter yang diuji |
 |---|---|---|---|
 | 1 | Puncak ISPU tahun 2024 | Agustus; 89,7 poin; selisih 33,3 poin | Periode = 2024 |
@@ -101,4 +103,6 @@ Kolom global mencakup `timestamp`, `respondent_id`, `nama`, `nim`, `completion_r
 
 ## Integrasi Google Sheets
 
-`scripts/google-apps-script.gs` menerima hasil pengujian dan menyimpannya ke sheet `Hasil_Uji_Kinerja`. Sebelum dipakai, deploy ulang skrip di Google Apps Script dan atur `ADMIN_PIN` di Script Properties. URL webhook dipasang di `js/uji.js` (konstanta `GOOGLE_SHEETS_WEBHOOK_URL`).
+`scripts/google-apps-script.gs` (versi 5) menerima hasil pengujian ke sheet `Hasil_Uji_Kinerja` dengan kolom lengkap untuk 7 task (`t1`–`t7`). Sebelum dipakai, deploy ulang skrip di Google Apps Script dan atur `ADMIN_PIN` di Script Properties. URL webhook dipasang di `js/uji.js` (konstanta `GOOGLE_SHEETS_WEBHOOK_URL`).
+
+Saat skrip lama (4 task) diperbarui, header dan urutan kolom sheet yang sudah ada otomatis dimigrasikan saat ada pengiriman pertama; baris lama tetap terbaca. Baris yang dibuat skrip lama tidak memiliki data `t5`–`t7`: hapus baris tersebut di Sheets, lalu buka panel peneliti dan klik **Kirim Data Lokal ke Google Sheets** dari browser yang menyimpan cache uji, atau ulangi pengujian.

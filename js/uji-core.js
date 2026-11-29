@@ -396,23 +396,47 @@ export const TASKS = [
   },
 ];
 
+export const TASK_FIELD_SUFFIXES = [
+  "answer",
+  "correct",
+  "gave_up",
+  "time_sec",
+  "clicks",
+  "errors",
+  "filter_ok",
+  "filter_history",
+  "tooltip_used",
+];
+
+export const PERSONAS = {
+  Publik: {
+    label: "Publik",
+    hint: "3 task singkat: 1, 4, dan 7",
+    taskIds: ["t1", "t4", "t7"],
+  },
+  Internal: {
+    label: "Internal",
+    hint: "Seluruh 7 task",
+    taskIds: TASKS.map((task) => task.id),
+  },
+};
+
+export const PERSONA_OPTIONS = Object.keys(PERSONAS);
+
+export function tasksForPersona(persona) {
+  const selected = PERSONAS[persona] || PERSONAS.Internal;
+  return TASKS.filter((task) => selected.taskIds.includes(task.id));
+}
+
 export const CSV_COLUMNS = [
   "timestamp",
   "respondent_id",
   "persona",
   "nama",
   "nim",
-  ...TASKS.flatMap((task) => [
-    `${task.id}_answer`,
-    `${task.id}_correct`,
-    `${task.id}_gave_up`,
-    `${task.id}_time_sec`,
-    `${task.id}_clicks`,
-    `${task.id}_errors`,
-    `${task.id}_filter_ok`,
-    `${task.id}_filter_history`,
-    `${task.id}_tooltip_used`,
-  ]),
+  ...TASKS.flatMap((task) =>
+    TASK_FIELD_SUFFIXES.map((suffix) => `${task.id}_${suffix}`)
+  ),
   "completion_rate_pct",
   "avg_time_sec",
   "total_errors",
@@ -464,6 +488,7 @@ export function isFilterError(task, period, station) {
 export function buildSessionRecord({
   timestamp,
   respondentId,
+  persona = "Internal",
   respondent,
   taskLogs,
   susAnswers,
@@ -475,10 +500,12 @@ export function buildSessionRecord({
   const record = {
     timestamp,
     respondent_id: respondentId,
-    persona: "Mahasiswa",
+    persona: PERSONAS[persona] ? persona : "Internal",
     nama: String(respondent?.nama ?? "").trim(),
     nim: String(respondent?.nim ?? "").trim(),
   };
+  const activeTasks = tasksForPersona(record.persona);
+  const activeIds = new Set(activeTasks.map((task) => task.id));
 
   let correctCount = 0;
   let totalTime = 0;
@@ -486,6 +513,12 @@ export function buildSessionRecord({
   let totalTooltipUses = 0;
 
   for (const task of TASKS) {
+    if (!activeIds.has(task.id)) {
+      for (const suffix of TASK_FIELD_SUFFIXES) {
+        record[`${task.id}_${suffix}`] = "";
+      }
+      continue;
+    }
     const log = taskLogs[task.id] || {};
     const correct = log.correct ? 1 : 0;
     const gaveUp = log.gaveUp ? 1 : 0;
@@ -514,9 +547,9 @@ export function buildSessionRecord({
   }
 
   record.completion_rate_pct = Number(
-    ((correctCount / TASKS.length) * 100).toFixed(1)
+    ((correctCount / activeTasks.length) * 100).toFixed(1)
   );
-  record.avg_time_sec = Number((totalTime / TASKS.length).toFixed(2));
+  record.avg_time_sec = Number((totalTime / activeTasks.length).toFixed(2));
   record.total_errors = totalErrors;
   record.total_tooltip_uses = totalTooltipUses;
 
@@ -588,6 +621,7 @@ export function summarizeSessions(records = []) {
     return {
       count: 0,
       deviceCounts,
+      personaCounts: { Publik: 0, Internal: 0 },
       avgCompletionPct: 0,
       passCompletion: false,
       avgTimeSec: 0,
@@ -603,6 +637,7 @@ export function summarizeSessions(records = []) {
         number: task.number,
         shortTitle: task.shortTitle,
         component: task.component,
+        assignedCount: 0,
         completionPct: 0,
         avgTimeSec: 0,
         totalErrors: 0,
@@ -617,12 +652,16 @@ export function summarizeSessions(records = []) {
   let sumErrors = 0;
   let sumTooltip = 0;
   let sumSus = 0;
+  const personaCounts = { Publik: 0, Internal: 0 };
 
   for (const row of records) {
     const dev = String(row.device_type || "desktop").toLowerCase();
     if (dev === "mobile") deviceCounts.mobile += 1;
     else if (dev === "tablet") deviceCounts.tablet += 1;
     else deviceCounts.desktop += 1;
+
+    const persona = PERSONAS[row.persona] ? row.persona : "Internal";
+    personaCounts[persona] += 1;
 
     sumCompletion += Number(row.completion_rate_pct) || 0;
     sumAvgTime += Number(row.avg_time_sec) || 0;
@@ -637,13 +676,17 @@ export function summarizeSessions(records = []) {
   const avgSusScore = Number((sumSus / count).toFixed(1));
 
   const perTask = TASKS.map((task) => {
+    let assigned = 0;
     let correct = 0;
     let timeSum = 0;
     let errors = 0;
     let gaveUp = 0;
     let tooltip = 0;
     for (const row of records) {
-      correct += Number(row[`${task.id}_correct`]) ? 1 : 0;
+      const raw = row[`${task.id}_correct`];
+      if (raw === "" || raw === undefined || raw === null) continue;
+      assigned += 1;
+      correct += Number(raw) ? 1 : 0;
       timeSum += Number(row[`${task.id}_time_sec`]) || 0;
       errors += Number(row[`${task.id}_errors`]) || 0;
       gaveUp += Number(row[`${task.id}_gave_up`]) ? 1 : 0;
@@ -654,8 +697,9 @@ export function summarizeSessions(records = []) {
       number: task.number,
       shortTitle: task.shortTitle,
       component: task.component,
-      completionPct: Number(((correct / count) * 100).toFixed(1)),
-      avgTimeSec: Number((timeSum / count).toFixed(2)),
+      assignedCount: assigned,
+      completionPct: Number(((assigned ? correct / assigned : 0) * 100).toFixed(1)),
+      avgTimeSec: Number((assigned ? timeSum / assigned : 0).toFixed(2)),
       totalErrors: errors,
       gaveUpCount: gaveUp,
       tooltipCount: tooltip,
@@ -665,6 +709,7 @@ export function summarizeSessions(records = []) {
   return {
     count,
     deviceCounts,
+    personaCounts,
     avgCompletionPct,
     passCompletion: avgCompletionPct >= 90,
     avgTimeSec,

@@ -78,6 +78,33 @@ var COLUMNS = [
   "t4_filter_ok",
   "t4_filter_history",
   "t4_tooltip_used",
+  "t5_answer",
+  "t5_correct",
+  "t5_gave_up",
+  "t5_time_sec",
+  "t5_clicks",
+  "t5_errors",
+  "t5_filter_ok",
+  "t5_filter_history",
+  "t5_tooltip_used",
+  "t6_answer",
+  "t6_correct",
+  "t6_gave_up",
+  "t6_time_sec",
+  "t6_clicks",
+  "t6_errors",
+  "t6_filter_ok",
+  "t6_filter_history",
+  "t6_tooltip_used",
+  "t7_answer",
+  "t7_correct",
+  "t7_gave_up",
+  "t7_time_sec",
+  "t7_clicks",
+  "t7_errors",
+  "t7_filter_ok",
+  "t7_filter_history",
+  "t7_tooltip_used",
   "completion_rate_pct",
   "avg_time_sec",
   "total_errors",
@@ -106,6 +133,47 @@ function jsonOut_(obj) {
   );
 }
 
+function sameColumns_(headers, expected) {
+  if (headers.length !== expected.length) return false;
+  for (var i = 0; i < expected.length; i++) {
+    if (String(headers[i] || "").trim() !== expected[i]) return false;
+  }
+  return true;
+}
+
+function migrateSheetColumns_(sheet) {
+  var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
+  var headers = lastCol > 0
+    ? sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) {
+        return String(h || "").trim();
+      })
+    : [];
+  if (sameColumns_(headers, COLUMNS)) return;
+
+  var oldRows = lastRow > 1
+    ? sheet.getRange(2, 1, lastRow - 1, lastCol).getValues()
+    : [];
+  var positions = COLUMNS.map(function (col) {
+    return headers.indexOf(col);
+  });
+  var newRows = oldRows.map(function (row) {
+    return positions.map(function (pos) {
+      return pos >= 0 ? row[pos] : "";
+    });
+  });
+
+  sheet
+    .getRange(1, 1, Math.max(lastRow, 1), Math.max(lastCol, COLUMNS.length))
+    .clearContent();
+  sheet.getRange(1, 1, 1, COLUMNS.length).setValues([COLUMNS]);
+  if (newRows.length > 0) {
+    sheet.getRange(2, 1, newRows.length, COLUMNS.length).setValues(newRows);
+  }
+  sheet.setFrozenRows(1);
+  sheet.getRange(1, 1, 1, COLUMNS.length).setFontWeight("bold");
+}
+
 function getOrCreateSheet_() {
   var ss = getSpreadsheet_();
   var sheet = ss.getSheetByName(SHEET_NAME);
@@ -116,12 +184,8 @@ function getOrCreateSheet_() {
     sheet.appendRow(COLUMNS);
     sheet.setFrozenRows(1);
     sheet.getRange(1, 1, 1, COLUMNS.length).setFontWeight("bold");
-  } else if (sheet.getLastColumn() < COLUMNS.length) {
-    var existing = sheet.getLastColumn();
-    var extra = COLUMNS.slice(existing);
-    var headerRange = sheet.getRange(1, existing + 1, 1, extra.length);
-    headerRange.setValues([extra]);
-    headerRange.setFontWeight("bold");
+  } else {
+    migrateSheetColumns_(sheet);
   }
   return sheet;
 }
@@ -198,7 +262,7 @@ function doGet(e) {
       return jsonOut_({
         ok: true,
         service: "AirWatch Usability Collector",
-        version: 4,
+        version: 5,
         count: rows.length,
         rows: rows,
       });
@@ -209,7 +273,7 @@ function doGet(e) {
   return jsonOut_({
     ok: true,
         service: "AirWatch Usability Collector",
-    version: 4,
+    version: 5,
   });
 }
 
