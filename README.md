@@ -18,7 +18,6 @@ Buka:
 
 - `http://localhost:8000/` — dashboard AirWatch Jakarta.
 - `http://localhost:8000/uji.html` — form pengujian task user.
-- `http://localhost:8000/uji.html#?admin=1` — panel peneliti (rekap hasil).
 
 Tes angka acuan dan logika task:
 
